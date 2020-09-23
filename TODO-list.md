@@ -30,7 +30,9 @@ Currently, eredis_cluster_monitor creates a new connection to one of the init no
 
 Add a `catch exit:{timeout, _GenServerCall}` and handle it using a recursive call, as for other errors in this function.
 
-Status: Ongoing (@zuiderkwast)
+Status: Under review; PR: https://github.com/Nordix/eredis_cluster/pull/29
+
+Note: If eredis:q/2 times out here, it also means that the gen_server call in eredis_cluster_monitor:refresh_mapping/1 times out, which results in an exception in the caller process. Should we increase the timeout for this gen_server call?
 
 ## MOVED redirections and async refresh mapping
 
