@@ -22,18 +22,6 @@ ASK redirects are returned when the current key but not all keys in the same slo
 
 Status: TODO
 
-## Use existing connection when refreshing slot mapping
-
-Currently, eredis_cluster_monitor creates a new connection to one of the init nodes every time the slot mapping is updated. This is only needed to load the mappings the first time. Later, any existing connection can be used. Use a connection from one of the pools.
-
-## Try next node if eredis:q/2 times out in eredis_cluster_monitor:get_cluster_info/5
-
-Add a `catch exit:{timeout, _GenServerCall}` and handle it using a recursive call, as for other errors in this function.
-
-Status: Under review; PR: https://github.com/Nordix/eredis_cluster/pull/29
-
-Note: If eredis:q/2 times out here, it also means that the gen_server call in eredis_cluster_monitor:refresh_mapping/1 times out, which results in an exception in the caller process. Should we increase the timeout for this gen_server call?
-
 ## MOVED redirections and async refresh mapping
 
 When we get a MOVED redirection, we actually get the new instance, so the query can be executed directly and we can start refreshing the slot mapping in the background. Currently, the query is not retried until the slot mapping has been updated.
@@ -46,8 +34,29 @@ Poolboy makes sure only one query is sent to Redis and a reply is received befor
 
 Status: Optimization idea, needs to be bench marked.
 
+Done
+====
+
 ## Don't refresh mapping when poolboy:transaction/2 times out
 
 There is no need to refresh slot mapping in this case.
 
 Status: Done. Commit: https://github.com/Nordix/eredis_cluster/commit/d7f86927651970f01f5a404fb7561663ca7d9073
+
+Note: If poolboy:transaction/2 times out because gen_server call to poolboy:checkout/3 times out, there is no problem, but if poolboy:transaction times out because of a timeout in a call to eredis:q/2, the eredis instance will still be working on the query in the background when it is returned to the pool and it's possibly still busy when it's checked out again later. Perhaps it would be good to kill the eredis client in this case to prevent it from returning to the pool.
+
+## Use existing connection when refreshing slot mapping
+
+Historically, eredis_cluster_monitor created a new connection to one of the init nodes every time the slot mapping was to be updated. This is only needed to load the mappings the first time. Later, any existing connection can be used. Use a connection from one of the pools.
+
+Status: Done.
+
+## Try next node if eredis:q/2 times out in eredis_cluster_monitor:get_cluster_info/5
+
+Add a `catch exit:{timeout, _GenServerCall}` and handle it using a recursive call, as for other errors in this function.
+
+Status: Done. PR: https://github.com/Nordix/eredis_cluster/pull/29
+
+Note 1: If the gen_server call times out, the eredis client process will continue to work on the query in the background.
+
+Note 2: If eredis:q/2 times out here, it also means that the gen_server call in eredis_cluster_monitor:refresh_mapping/1 times out, which results in an exception in the caller process. Should we increase the timeout for this gen_server call?
